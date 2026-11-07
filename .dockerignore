@@ -1,0 +1,9 @@
+**/node_modules
+**/dist
+**/.env
+.git
+.github
+deploy/k8s
+scripts
+docs
+*.md

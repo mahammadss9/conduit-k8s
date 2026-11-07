@@ -1,0 +1,104 @@
+# API tier. "__TAG__" is replaced by scripts/deploy.sh (git short SHA).
+#
+# replicas: 1 on purpose. On start the app runs sequelize.sync({alter: true}),
+# which changes the schema; two pods doing that at the same moment can collide.
+# After the first start you can scale up:  kubectl -n conduit scale deploy/backend --replicas=2
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: conduit
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      initContainers:
+        # The app does not retry if the DB is down at start, so wait for it here.
+        - name: wait-for-db
+          image: postgres:16-alpine
+          command:
+            - sh
+            - -c
+            - until pg_isready -h postgres -p 5432 -U "$POSTGRES_USER"; do echo "waiting for postgres"; sleep 2; done
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: conduit-secrets
+                  key: POSTGRES_USER
+      containers:
+        - name: backend
+          image: conduit-backend:__TAG__
+          imagePullPolicy: Never       # image lives inside Minikube, nothing to pull
+          ports:
+            - containerPort: 3001
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: PORT
+              value: "3001"
+            - name: PROD_DB_HOSTNAME
+              value: postgres
+            - name: PROD_DB_DIALECT
+              value: postgres
+            - name: PROD_DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: conduit-secrets
+                  key: POSTGRES_DB
+            - name: PROD_DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: conduit-secrets
+                  key: POSTGRES_USER
+            - name: PROD_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: conduit-secrets
+                  key: POSTGRES_PASSWORD
+            - name: JWT_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: conduit-secrets
+                  key: JWT_KEY
+          readinessProbe:               # /api/tags reads from the DB, so "ready" = DB works
+            httpGet:
+              path: /api/tags
+              port: 3001
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 3001
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: conduit
+spec:
+  selector:
+    app: backend
+  ports:
+    - port: 3001
+      targetPort: 3001
