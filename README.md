@@ -17,6 +17,10 @@ secrets handling, health checks, automation scripts and CI.
 +-------------------------+        +---------------------------+        +----------------------+
 ```
 
+## Architecture
+
+![Architecture diagram](docs/images/architecture.png)
+
 ## Stack
 
 | Tier     | Technology                                   |
