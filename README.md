@@ -56,6 +56,14 @@ kubectl -n conduit port-forward svc/frontend 8080:80
 Update after a code change: run `./scripts/deploy.sh` again (the image tag is the git commit SHA, so Kubernetes rolls out a new version).
 Remove everything: `./scripts/destroy.sh` (app and data) or `./scripts/destroy.sh --all` (whole cluster).
 
+## Start and stop
+
+```bash
+./scripts/start.sh      # Docker -> Minikube -> app -> http://localhost:8080 (also after a reboot)
+./scripts/stop.sh       # stop the cluster and free the memory (data is kept)
+./scripts/psql.sh       # open psql inside the database pod
+```
+
 ## Repository layout
 
 ```
@@ -63,7 +71,7 @@ backend/            Express API (application code, from upstream)
 frontend/           React app (application code, from upstream)
 deploy/docker/      Dockerfiles and nginx.conf
 deploy/k8s/         Namespace, PostgreSQL StatefulSet, backend and frontend Deployments/Services
-scripts/            check-env, install-tools, deploy, smoke-test, destroy
+scripts/            check-env, install-tools, start, stop, deploy, smoke-test, psql, destroy
 .github/workflows/  CI: build frontend + both images on every push
 docs/               Original upstream README
 ```
